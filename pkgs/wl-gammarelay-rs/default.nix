@@ -9,7 +9,7 @@ let
 in
 rustPlatform.buildRustPackage rec {
   pname = "wl-gammarelay-rs";
-  version = metadata.rev;
+  version = import ../version.nix metadata;
 
   src = fetchFromGitHub {
     inherit (metadata)

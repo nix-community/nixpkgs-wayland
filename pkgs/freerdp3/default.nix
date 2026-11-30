@@ -66,7 +66,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "freerdp";
-  version = metadata.rev;
+  version = import ../version.nix metadata;
 
   src = fetchFromGitHub {
     owner = "FreeRDP";

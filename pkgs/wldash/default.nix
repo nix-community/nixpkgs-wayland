@@ -19,7 +19,7 @@ let
 in
 rustPlatform.buildRustPackage rec {
   pname = "wldash";
-  version = metadata.rev;
+  version = import ../version.nix metadata;
 
   src = fetchFromGitHub {
     owner = "kennylevinsen";

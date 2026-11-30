@@ -49,6 +49,42 @@ def replaceHash [ packageName: string, position: string, hashName: string, oldHa
   print -e {packageName: $packageName, hashName: $hashName, oldHash: $oldHash, newHash: $newHash}
 }
 
+# Commit date (YYYY-MM-DD) of `rev` and the last release preceding it (its nearest
+# ancestor tag, minus `tagPrefix` or a leading "v"; "0" when there is no usable one),
+# used in the package version, see pkgs/version.nix
+def getRevInfo [verinfo: record, rev: string] {
+  let tmp = (^mktemp -d | str trim)
+  let info = (
+    if ("repo_git" in ($verinfo | columns)) {
+      ^git -C $tmp init --quiet
+      ^git -C $tmp fetch --quiet --filter=tree:0 --tags $verinfo.repo_git $rev
+      {
+        # not `git show`, which reads the tree and so lazily fetches it from the remote
+        date: (^git -C $tmp log -1 --format=%cs FETCH_HEAD)
+        tag: (do -i { ^git -C $tmp describe --tags --abbrev=0 FETCH_HEAD } | complete | get stdout)
+      }
+    } else {
+      ^hg clone --quiet --noupdate --rev $rev $verinfo.repo_hg $"($tmp)/repo"
+      {
+        date: (^hg log --repository $"($tmp)/repo" --rev $rev --template '{date|shortdate}')
+        tag: (^hg log --repository $"($tmp)/repo" --rev $rev --template '{latesttag}')
+      }
+    }
+  )
+  rm -rf $tmp
+
+  let prefix = ($verinfo.tagPrefix? | default "")
+  mut tag = ($info.tag | str trim | split row ":" | first)
+  if ($prefix != "" and ($tag | str starts-with $prefix)) {
+    $tag = ($tag | str substring ($prefix | str length)..)
+  }
+  $tag = ($tag | str replace --regex '^v(\d)' '$1')
+  {
+    date: ($info.date | str trim)
+    lastRelease: (if ($tag =~ '^\d') { $tag } else { "0" })
+  }
+}
+
 def updatePkg [packageName: string] {
   let position = $"pkgs/($packageName)/metadata.nix"
   let verinfo = (^nix eval --json -f $position | str trim | from json)
@@ -84,8 +120,16 @@ def updatePkg [packageName: string] {
     })
 
     if ($shouldUpdate) {
+      let info = (getRevInfo $verinfo $newrev)
       do -c { ^sd -s $"($verinfo.rev)" $"($newrev)" $"($position)" }
-      print -e {packageName: $packageName, oldrev: $verinfo.rev, newrev: $newrev}
+      do -c { ^sd -s $'date = "($verinfo.date)";' $'date = "($info.date)";' $"($position)" }
+      do -c { ^sd -s $'lastRelease = "($verinfo.lastRelease)";' $'lastRelease = "($info.lastRelease)";' $"($position)" }
+      print -e {
+        packageName: $packageName
+        oldrev: $verinfo.rev, newrev: $newrev
+        olddate: $verinfo.date, newdate: $info.date
+        oldLastRelease: $verinfo.lastRelease, newLastRelease: $info.lastRelease
+      }
 
       replaceHash $packageName $position "sha256" $verinfo.sha256
       if "vendorSha256" in ($verinfo | transpose | get column0) {
@@ -99,6 +143,38 @@ def updatePkg [packageName: string] {
 
     null
   } # end !skip
+}
+
+# Fill in `date` and `lastRelease` for the current rev of each package whose
+# metadata.nix lacks them, e.g. a newly added package
+def "main backfill" [] {
+  let positions = (
+    ls pkgs/*/metadata.nix | get name
+    | where { |p| ($p | path dirname | path type) != "symlink" }
+  )
+  mut failed = []
+  for position in $positions {
+    let verinfo = (^nix eval --json -f $position | str trim | from json)
+    let missing = (["date" "lastRelease"] | where { |f| $f not-in ($verinfo | columns) })
+    if ($missing | is-empty) { continue }
+
+    let info = (try { getRevInfo $verinfo $verinfo.rev } catch { null })
+    if $info == null {
+      print -e $"(ansi light_red) backfill ($position) - failed, rerun to retry(ansi reset)"
+      $failed = ($failed | append $position)
+      continue
+    }
+    if "date" in $missing {
+      do -c { ^sd -s $'rev = "($verinfo.rev)";' $"rev = \"($verinfo.rev)\";\n  date = \"($info.date)\";" $position }
+    }
+    if "lastRelease" in $missing {
+      do -c { ^sd -s $'date = "($info.date)";' $"date = \"($info.date)\";\n  lastRelease = \"($info.lastRelease)\";" $position }
+    }
+    print -e {position: $position, rev: $verinfo.rev, date: $info.date, lastRelease: $info.lastRelease}
+  }
+  if ($failed | is-not-empty) {
+    error make { msg: $"backfill failed for: ($failed | str join ', ')" }
+  }
 }
 
 def updatePkgs [] {
