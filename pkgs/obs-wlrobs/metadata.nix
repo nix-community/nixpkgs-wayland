@@ -7,5 +7,6 @@ rec {
   branch = "default";
   rev = "dfb08ebd2365";
   date = "2026-08-16";
+  lastRelease = "1.2";
   sha256 = "sha256-cgP3APnH0ijAYI9QE0OTLEDjKTQD3nl0dSYfGrixuPg=";
 }
