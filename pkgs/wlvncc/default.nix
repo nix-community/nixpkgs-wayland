@@ -31,7 +31,7 @@ let
 in
 stdenv.mkDerivation rec {
   pname = "wlvncc";
-  version = metadata.rev;
+  version = import ../version.nix metadata;
 
   src = fetchFromGitHub {
     owner = "any1";

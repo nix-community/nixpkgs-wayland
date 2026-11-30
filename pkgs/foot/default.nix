@@ -30,13 +30,12 @@ let
   metadata = import ./metadata.nix;
 
   pname = "foot";
-  version = metadata.rev;
+  version = import ../version.nix metadata;
   src = fetchFromGitea {
     domain = "codeberg.org";
     owner = "dnkl";
     repo = pname;
-    rev = version;
-    inherit (metadata) sha256;
+    inherit (metadata) rev sha256;
   };
 
   # build stimuli file for PGO build and the script to generate it
@@ -216,7 +215,7 @@ stdenv.mkDerivation {
 
   meta = with lib; {
     homepage = "https://codeberg.org/dnkl/foot/";
-    changelog = "https://codeberg.org/dnkl/foot/releases/tag/${version}";
+    changelog = "https://codeberg.org/dnkl/foot/commit/${metadata.rev}";
     description = "Fast, lightweight and minimalistic Wayland terminal emulator";
     license = licenses.mit;
     maintainers = [

@@ -106,7 +106,7 @@ overridenAttr'.overrideAttrs (
   (
     {
       pname = attrName;
-      version = "+${lib.substring 0 7 metadata.rev}";
+      version = import ../pkgs/version.nix metadata;
       inherit src;
       # `--version` will be different than the version above
       dontVersionCheck = true;

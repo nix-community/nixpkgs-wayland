@@ -19,7 +19,7 @@ let
   args = lib.filterAttrs (n: _v: (!builtins.elem n ignore)) args_;
 in
 (wlroots.override args).overrideAttrs (old: {
-  version = "${metadata.rev}";
+  version = import ../version.nix metadata;
   buildInputs = old.buildInputs ++ [
     hwdata
     libdisplay-info

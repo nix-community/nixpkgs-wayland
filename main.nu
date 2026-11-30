@@ -49,6 +49,23 @@ def replaceHash [ packageName: string, position: string, hashName: string, oldHa
   print -e {packageName: $packageName, hashName: $hashName, oldHash: $oldHash, newHash: $newHash}
 }
 
+# Commit date (YYYY-MM-DD) of `rev`, used in the package version
+def getRevDate [verinfo: record, rev: string] {
+  let tmp = (^mktemp -d | str trim)
+  let date = (
+    if ("repo_git" in ($verinfo | columns)) {
+      ^git -C $tmp init --quiet
+      ^git -C $tmp fetch --quiet --depth 1 --filter=tree:0 $verinfo.repo_git $rev
+      ^git -C $tmp show --no-patch --format=%cs FETCH_HEAD
+    } else {
+      ^hg clone --quiet --noupdate --rev $rev $verinfo.repo_hg $"($tmp)/repo"
+      ^hg log --repository $"($tmp)/repo" --rev $rev --template '{date|shortdate}'
+    }
+  )
+  rm -rf $tmp
+  $date | str trim
+}
+
 def updatePkg [packageName: string] {
   let position = $"pkgs/($packageName)/metadata.nix"
   let verinfo = (^nix eval --json -f $position | str trim | from json)
@@ -85,7 +102,9 @@ def updatePkg [packageName: string] {
 
     if ($shouldUpdate) {
       do -c { ^sd -s $"($verinfo.rev)" $"($newrev)" $"($position)" }
-      print -e {packageName: $packageName, oldrev: $verinfo.rev, newrev: $newrev}
+      let newdate = (getRevDate $verinfo $newrev)
+      do -c { ^sd -s $'date = "($verinfo.date)";' $'date = "($newdate)";' $"($position)" }
+      print -e {packageName: $packageName, oldrev: $verinfo.rev, newrev: $newrev, olddate: $verinfo.date, newdate: $newdate}
 
       replaceHash $packageName $position "sha256" $verinfo.sha256
       if "vendorSha256" in ($verinfo | transpose | get column0) {
