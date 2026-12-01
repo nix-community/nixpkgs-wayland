@@ -4,6 +4,6 @@ rec {
   repo = "wlroots";
   repo_git = "https://${domain}/${owner}/${repo}";
   branch = "master";
-  rev = "b79e7f2c27f13df3354d1448f1c451ace7414713";
-  sha256 = "sha256-ZHEnpcqnC3kF94SOjid7iywc0CgjbxXlFYBjqEEYKbU=";
+  rev = "c345abcbe376d9fb956f895c63ce41a34900c963";
+  sha256 = "sha256-PIP8yTk696G0Z1kcuhhFklwYVjBbCMDe6lSgtRaPIVc=";
 }
