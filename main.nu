@@ -171,19 +171,23 @@ def updatePkg [packageName: string] {
     print -e $"(ansi light_yellow) update ($packageName) - (ansi light_cyan_underline)skipped(ansi reset)"
   } else {
     # Try update rev
-    let newrev = (
+    let result = (
       if ("repo_git" in ($verinfo | transpose | get column0)) {
-        (do -c {
-          ^git ls-remote $verinfo.repo_git $"refs/heads/($verinfo.branch)"
-        } | complete | get stdout | str trim | str replace --regex '(\s+)(.*)$' "")
+        ^git ls-remote $verinfo.repo_git $"refs/heads/($verinfo.branch)" | complete
       } else if ( "repo_hg" in ($verinfo | transpose | get column0) ) {
-        (do -c {
-          ^hg identify $verinfo.repo_hg -r $verinfo.branch
-        } | complete | get stdout | str trim)
+        ^hg identify $verinfo.repo_hg -r $verinfo.branch | complete
       } else {
         error make { msg: "unknown repo type" }
       }
     )
+    let newrev = ($result.stdout | str trim | str replace --regex '(\s+)(.*)$' "")
+    if $result.exit_code != 0 or $newrev !~ '^[0-9a-f]+$' {
+      let reason = (
+        if $result.exit_code != 0 { $result.stderr | str trim } else { $"no branch ($verinfo.branch)" }
+      )
+      print -e $"(ansi light_red) update ($packageName) - skipped, could not read the latest rev: ($reason)(ansi reset)"
+      return null
+    }
 
     let shouldUpdate = (if ($forceCheck) {
       print -e $"(ansi light_yellow) update ($packageName) - (ansi light_yellow_underline)forced(ansi reset)"
