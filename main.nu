@@ -49,39 +49,116 @@ def replaceHash [ packageName: string, position: string, hashName: string, oldHa
   print -e {packageName: $packageName, hashName: $hashName, oldHash: $oldHash, newHash: $newHash}
 }
 
-# Commit date (YYYY-MM-DD) of `rev` and the last release preceding it (its nearest
-# ancestor tag, minus `tagPrefix` or a leading "v"; "0" when there is no usable one),
-# used in the package version, see pkgs/version.nix
+# Commit date and time of `rev`, every tag with its date, and the tags that are
+# ancestors of `rev`, read from a clone in `tmp`
+def fetchRevTags [verinfo: record, rev: string, tmp: string] {
+  if ("repo_git" in ($verinfo | columns)) {
+    ^git -C $tmp init --quiet
+    ^git -C $tmp fetch --quiet --filter=tree:0 --tags $verinfo.repo_git $rev
+    # `git log`, not `git show`, which reads the tree and so lazily fetches it from the remote
+    let commit = (
+      ^git -C $tmp -c log.showSignature=false log -1 --format=%cs%x09%ct FETCH_HEAD
+      | str trim | split row "\t"
+    )
+    {
+      date: $commit.0
+      time: ($commit.1 | into int)
+      tags: (
+        ^git -C $tmp for-each-ref refs/tags '--format=%(refname:strip=2)%09%(creatordate:unix)'
+        | lines | split column "\t" tag time
+      )
+      ancestors: (^git -C $tmp tag --merged FETCH_HEAD | lines)
+    }
+  } else {
+    let repo = $"($tmp)/repo"
+    ^hg clone --quiet --noupdate $verinfo.repo_hg $repo
+    let commit = (
+      ^hg log --repository $repo --rev $rev --template '{date|shortdate}\t{date|hgdate}'
+      | str trim | split row "\t"
+    )
+    {
+      date: $commit.0
+      time: ($commit.1 | split row " " | first | into int)
+      tags: (
+        ^hg log --repository $repo --rev 'tag()' --template '{tags % "{tag}\t{date|hgdate}\n"}'
+        | lines | split column "\t" tag time
+        | update time { |t| $t.time | split row " " | first }
+      )
+      ancestors: (
+        ^hg log --repository $repo --rev $"::($rev) and tag\(\)" --template '{tags % "{tag}\n"}'
+        | lines
+      )
+    }
+  }
+}
+
+# `tag` as a version, without `prefix` or a leading "v"; null when it does not look like one
+def releaseVersion [tag: string, prefix: string] {
+  mut version = $tag
+  if ($prefix != "" and ($version | str starts-with $prefix)) {
+    $version = ($version | str substring ($prefix | str length)..)
+  }
+  $version = ($version | str replace --regex '^v(\d)' '$1')
+  if ($version =~ '^\d[0-9A-Za-z.+_-]*$') { $version } else { null }
+}
+
+# Highest of `versions` by `sort -V`, with a pre-release (1.0-rc1) below its release (1.0)
+def highestVersion [versions: list<string>] {
+  let keyed = ($versions | each { |v|
+    {key: ($v | str replace --regex '(?i)[-_.]?(alpha|beta|pre|rc)' '~$1'), version: $v}
+  })
+  let top = ($keyed | get key | str join "\n" | ^sort -V | lines | last)
+  $keyed | where key == $top | first | get version
+}
+
+# Commit date (YYYY-MM-DD) of `rev` and the last release preceding it, used in the
+# package version, see pkgs/version.nix. The last release is the highest version among
+# the tags that are ancestors of `rev` or were created no later than it, so that releases
+# tagged on release branches count too, as every package here follows its main branch.
+# Tags are read without `tagPrefix` or a leading "v", and ones that do not look like a
+# version are ignored; it is "0" when there is none.
 def getRevInfo [verinfo: record, rev: string] {
   let tmp = (^mktemp -d | str trim)
-  let info = (
-    if ("repo_git" in ($verinfo | columns)) {
-      ^git -C $tmp init --quiet
-      ^git -C $tmp fetch --quiet --filter=tree:0 --tags $verinfo.repo_git $rev
-      {
-        # not `git show`, which reads the tree and so lazily fetches it from the remote
-        date: (^git -C $tmp log -1 --format=%cs FETCH_HEAD)
-        tag: (do -i { ^git -C $tmp describe --tags --abbrev=0 FETCH_HEAD } | complete | get stdout)
-      }
-    } else {
-      ^hg clone --quiet --noupdate --rev $rev $verinfo.repo_hg $"($tmp)/repo"
-      {
-        date: (^hg log --repository $"($tmp)/repo" --rev $rev --template '{date|shortdate}')
-        tag: (^hg log --repository $"($tmp)/repo" --rev $rev --template '{latesttag}')
-      }
-    }
-  )
+  let raw = (try { fetchRevTags $verinfo $rev $tmp } catch { |err|
+    rm -rf $tmp
+    error make { msg: $err.msg }
+  })
   rm -rf $tmp
 
-  let prefix = ($verinfo.tagPrefix? | default "")
-  mut tag = ($info.tag | str trim | split row ":" | first)
-  if ($prefix != "" and ($tag | str starts-with $prefix)) {
-    $tag = ($tag | str substring ($prefix | str length)..)
+  if not ($raw.date =~ '^\d{4}-\d{2}-\d{2}$') {
+    error make { msg: $"unexpected commit date for ($rev): ($raw.date)" }
   }
-  $tag = ($tag | str replace --regex '^v(\d)' '$1')
+  let prefix = ($verinfo.tagPrefix? | default "")
+  let candidates = (
+    $raw.tags | where { |t| ($t.time | into int) <= $raw.time } | get tag
+    | append $raw.ancestors | uniq
+  )
+  let versions = ($candidates | each { |t| releaseVersion $t $prefix } | compact)
   {
-    date: ($info.date | str trim)
-    lastRelease: (if ($tag =~ '^\d') { $tag } else { "0" })
+    date: $raw.date
+    lastRelease: (if ($versions | is-empty) { "0" } else { highestVersion $versions })
+  }
+}
+
+# Set `name = "value";` in a metadata.nix, inserting it after the `after` field when absent
+def setField [position: string, name: string, value: string, after: string] {
+  let lines = (open --raw $position | lines)
+  let line = $'  ($name) = "($value)";'
+  let fieldRe = { |field| $'^\s*($field)\s*=\s*"[^"]*";\s*$' }
+  let updated = (
+    if ($lines | any { |l| $l =~ (do $fieldRe $name) }) {
+      $lines | each { |l| if ($l =~ (do $fieldRe $name)) { $line } else { $l } }
+    } else {
+      let index = ($lines | enumerate | where { |e| $e.item =~ (do $fieldRe $after) } | get index)
+      if ($index | is-empty) {
+        error make { msg: $"($position): no `($after)` field to add `($name)` after" }
+      }
+      $lines | insert (($index | first) + 1) $line
+    }
+  )
+  ($updated | str join "\n") ++ "\n" | save --force $position
+  if $line not-in (open --raw $position | lines) {
+    error make { msg: $"($position): failed to set `($name)`" }
   }
 }
 
@@ -120,15 +197,20 @@ def updatePkg [packageName: string] {
     })
 
     if ($shouldUpdate) {
-      let info = (getRevInfo $verinfo $newrev)
+      let info = (try { getRevInfo $verinfo $newrev } catch { |err|
+        print -e $"(ansi light_red) update ($packageName) - skipped, could not read ($newrev): ($err.msg)(ansi reset)"
+        null
+      })
+      if $info == null { return null }
+
       do -c { ^sd -s $"($verinfo.rev)" $"($newrev)" $"($position)" }
-      do -c { ^sd -s $'date = "($verinfo.date)";' $'date = "($info.date)";' $"($position)" }
-      do -c { ^sd -s $'lastRelease = "($verinfo.lastRelease)";' $'lastRelease = "($info.lastRelease)";' $"($position)" }
+      setField $position "date" $info.date "rev"
+      setField $position "lastRelease" $info.lastRelease "date"
       print -e {
         packageName: $packageName
         oldrev: $verinfo.rev, newrev: $newrev
-        olddate: $verinfo.date, newdate: $info.date
-        oldLastRelease: $verinfo.lastRelease, newLastRelease: $info.lastRelease
+        olddate: ($verinfo.date? | default "-"), newdate: $info.date
+        oldLastRelease: ($verinfo.lastRelease? | default "-"), newLastRelease: $info.lastRelease
       }
 
       replaceHash $packageName $position "sha256" $verinfo.sha256
@@ -146,8 +228,9 @@ def updatePkg [packageName: string] {
 }
 
 # Fill in `date` and `lastRelease` for the current rev of each package whose
-# metadata.nix lacks them, e.g. a newly added package
-def "main backfill" [] {
+# metadata.nix lacks them, e.g. a newly added package; with --all, recompute them
+# for every package
+def "main backfill" [--all] {
   let positions = (
     ls pkgs/*/metadata.nix | get name
     | where { |p| ($p | path dirname | path type) != "symlink" }
@@ -155,21 +238,19 @@ def "main backfill" [] {
   mut failed = []
   for position in $positions {
     let verinfo = (^nix eval --json -f $position | str trim | from json)
-    let missing = (["date" "lastRelease"] | where { |f| $f not-in ($verinfo | columns) })
+    let missing = (["date" "lastRelease"] | where { |f| $all or $f not-in ($verinfo | columns) })
     if ($missing | is-empty) { continue }
 
-    let info = (try { getRevInfo $verinfo $verinfo.rev } catch { null })
+    let info = (try { getRevInfo $verinfo $verinfo.rev } catch { |err|
+      print -e $"(ansi light_red) backfill ($position) - failed, rerun to retry: ($err.msg)(ansi reset)"
+      null
+    })
     if $info == null {
-      print -e $"(ansi light_red) backfill ($position) - failed, rerun to retry(ansi reset)"
       $failed = ($failed | append $position)
       continue
     }
-    if "date" in $missing {
-      do -c { ^sd -s $'rev = "($verinfo.rev)";' $"rev = \"($verinfo.rev)\";\n  date = \"($info.date)\";" $position }
-    }
-    if "lastRelease" in $missing {
-      do -c { ^sd -s $'date = "($info.date)";' $"date = \"($info.date)\";\n  lastRelease = \"($info.lastRelease)\";" $position }
-    }
+    if "date" in $missing { setField $position "date" $info.date "rev" }
+    if "lastRelease" in $missing { setField $position "lastRelease" $info.lastRelease "date" }
     print -e {position: $position, rev: $verinfo.rev, date: $info.date, lastRelease: $info.lastRelease}
   }
   if ($failed | is-not-empty) {
@@ -270,5 +351,5 @@ def "main check" [packageName?: string] {
 }
 
 def main [] {
-  print -e "commands: [advance, update, build]"
+  print -e "commands: [advance, update, build, check, rereadme, backfill]"
 }
