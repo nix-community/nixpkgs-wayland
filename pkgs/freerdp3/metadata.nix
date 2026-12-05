@@ -4,6 +4,6 @@ rec {
   repo = "FreeRDP";
   repo_git = "https://${domain}/${owner}/${repo}";
   branch = "master";
-  rev = "130a5c22bb0aca1946fe25521c00ec32e3c70dcf";
-  sha256 = "sha256-tn0CbhxIYjpQGq6CCSktShl7t99H/BbmjXxIAielvrA=";
+  rev = "085ae7a450f50c4a90b323013b5f697684843a8f";
+  sha256 = "sha256-O10F3dThkmLkEs3M2wxiM8hu8RoyLZdzg3aLr48vwK4=";
 }
