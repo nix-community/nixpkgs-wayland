@@ -5,6 +5,6 @@ rec {
   repo = "waypipe";
   repo_git = "https://${domain}/${owner}/${repo}";
   branch = "master";
-  rev = "b447c7f0eac4442e8e37d95caee973ea1df43d03";
-  sha256 = "sha256-mZBvyTRHTubidZHHdIJD2YV4+jdwmudKIchUJHy5CoA=";
+  rev = "9ae2be464841bed10eebd6c64145fdaec4961b06";
+  sha256 = "sha256-N5hcx/WJFQDDC66gpcTwmCg1rm9a4PwYH7u9mhC0th8=";
 }
