@@ -5,6 +5,6 @@ rec {
   repo = "wayland-protocols";
   repo_git = "https://${domain}/${owner}/${repo}";
   branch = "main";
-  rev = "309f384d8811c424cee01fd91612c0c1b176ae36";
-  sha256 = "sha256-pNjVuIfM4z+LBYulXmwEs7bttWyg1FLniqmLocbWaMw=";
+  rev = "18c75ca1ac8eb1aaa5f9ef0bb0ceaf01bf4fec95";
+  sha256 = "sha256-bFgR7ootATrFOJB5brH+hu428WSqSiMLEmb8HbUl6zE=";
 }
