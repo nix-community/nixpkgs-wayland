@@ -4,6 +4,6 @@ rec {
   repo = "libvncserver";
   repo_git = "https://${domain}/${owner}/${repo}";
   branch = "master";
-  rev = "6ae4680817b7ff717acfccb7b454ffb8bb7649a2";
-  sha256 = "sha256-vgXutxlOVBQYNJ2NuFXc/ZyApqMMHTHShDuSf2ncx/4=";
+  rev = "3150bc6c5f5270ac3e436a03777c730fb48c151c";
+  sha256 = "sha256-GT65OgmFnaGnlD5gq1UlU8wFmhSSFlUkKKKUhSwlf7c=";
 }
