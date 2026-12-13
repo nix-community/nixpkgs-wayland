@@ -5,6 +5,6 @@ rec {
   repo = "sway";
   repo_git = "https://${domain}/${owner}/${repo}";
   branch = "master";
-  rev = "a4e186d85f7205fe8033624aeeb5e640651c051d";
-  sha256 = "sha256-m95Ia7T1zRUeNH7BRuznRIXw5jEoDVyisBSZ3+u3NSA=";
+  rev = "afc2d54e3cd3fac0b1bfa49b6fe797f8e34b56ee";
+  sha256 = "sha256-4jFWV+422uiQMgw+gvdrJFNgATKmgtGYYl4zePxhZjw=";
 }
