@@ -4,6 +4,6 @@ rec {
   repo = "xdg-desktop-portal-wlr";
   repo_git = "https://${domain}/${owner}/${repo}";
   branch = "master";
-  rev = "8388b8a6214470462146840e92909aff5983eeac";
-  sha256 = "sha256-ZfqItKmh/z1LK8XdfdQxxV4FsKdyGGFZb33iuCLogPE=";
+  rev = "2da5109f8e62b19063841ca091a34893cf038cf6";
+  sha256 = "sha256-2snKhArDNEMS1vFcyro5dTjMrwUVD1vqDVl00PXg500=";
 }
