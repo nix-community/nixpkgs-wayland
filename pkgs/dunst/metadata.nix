@@ -4,6 +4,6 @@ rec {
   repo = "dunst";
   repo_git = "https://${domain}/${owner}/${repo}";
   branch = "master";
-  rev = "c224ea11c28c25d0bf99daa793b9191b5ec9d0b5";
-  sha256 = "sha256-kYTrqBfYi390JQgBLZjNCUBr18NTDN3bHunSV3LRpuY=";
+  rev = "3285701a558023b73d8383d90d716ba6bf12108d";
+  sha256 = "sha256-cTZQvTHIksPGwak8iT7GBGe9dV87eAQ3KC51Lo3qK6g=";
 }
