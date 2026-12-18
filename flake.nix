@@ -136,25 +136,10 @@
                 mesonFlags = lib.remove "-Dxwayland=disabled" (
                   lib.remove "-Dxwayland=enabled" (previousAttrs.mesonFlags or [ ])
                 );
-                patches =
-                  let
-                    patchesToRemove = [
-                      (prev.fetchpatch {
-                        name = "libinput-1.27-p1.patch";
-                        url = "https://github.com/swaywm/sway/commit/bbadf9b8b10d171a6d5196da7716ea50ee7a6062.patch";
-                        hash = "sha256-lA+oL1vqGQOm7K+AthzHYBzmOALrDgxzX/5Dx7naq84=";
-                      })
-                      (prev.fetchpatch {
-                        name = "libinput-1.27-p2.patch";
-                        url = "https://github.com/swaywm/sway/commit/e2409aa49611bee1e1b99033461bfab0a7550c48.patch";
-                        hash = "sha256-l598qfq+rpKy3/0arQruwd+BsELx85XDjwIDkb/o6og=";
-                      })
-                    ];
-                  in
-                  (lib.filter (patch: (lib.any (rmpatch: rmpatch != patch) patchesToRemove)) (
-                    previousAttrs.patches or [ ]
-                  ));
-
+                # nixpkgs backports this commit for libinput 1.32, sway master already has it
+                patches = lib.filter (patch: (patch.name or "") != "handle-libinput-config-scroll-circular.patch") (
+                  previousAttrs.patches or [ ]
+                );
               };
             }
             {
