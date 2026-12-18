@@ -4,6 +4,6 @@ rec {
   repo = "i3status-rust";
   repo_git = "https://${domain}/${owner}/${repo}";
   branch = "master";
-  rev = "f923d8d5b0fb303e39282b18b9618c01806e5c8d";
-  sha256 = "sha256-4tvkVoYYN5buZcJoLTfimnjertVsbCsexs7q8W0NhM8=";
+  rev = "016d503075ca36748b2bbdaf551a6b34c606f743";
+  sha256 = "sha256-XJfXLKz8JaYrFg5Qh1xabc/DFRwSEVhgC9feRq93Ygc=";
 }
