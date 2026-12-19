@@ -5,6 +5,6 @@ rec {
   repo = "foot";
   repo_git = "https://${domain}/${owner}/${repo}";
   branch = "master";
-  rev = "556e30d13a4d98b5942d10a6c04c6fa61d479082";
-  sha256 = "sha256-ys6ml8GnPAPmg9fglWr0VBbqUgBR7EqWtpFLtuzZshs=";
+  rev = "974b312b80da3a22a533bf255a5246f47cacfcc2";
+  sha256 = "sha256-NCa0RwPvtASz0e4rcuWoOyUbUOCk3u59dhCyAKFCpng=";
 }
